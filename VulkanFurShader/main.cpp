@@ -1,5 +1,5 @@
 #define GLFW_INCLUDE_VULKAN
-#include <GLFW\glfw3.h>
+#include <GLFW/glfw3.h>
 
 #define GLM_FORCE_RADIANS
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
@@ -7,12 +7,13 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #define STB_IMAGE_IMPLEMENTATION
-#include <stb_image.h>
+#include <panda3d/stb_image.h>
 
 #define TINYOBJLOADER_IMPLEMENTATION
 #include <tiny_obj_loader.h>
 
 #define GLM_ENABLE_EXPERIMENTAL
+#define GLM_HAS_CXX11_STL 1
 #include <glm/gtx/hash.hpp>
 
 #include "Image.h"
@@ -27,12 +28,17 @@
 #include <fstream>
 #include <chrono>
 
+using namespace std;
+
 //Window dimensions
 const int WIDTH = 800;
 const int HEIGHT = 600;
 
 //Paths
-const std::string MODEL_PATH = "models/tet.obj";
+// const std::string MODEL_PATH = "models/tet.obj";
+// const std::string MODEL_PATH = "models/cube.obj";
+// const std::string MODEL_PATH = "models/sphere.obj";
+const std::string MODEL_PATH = "models/teapot.obj";
 const std::string TEXTURE_PATH = "textures/fur.jpg";
 
 const bool ENABLE_PROCEDURAL_TEXTURE = false;
@@ -55,11 +61,17 @@ const std::vector<const char*> deviceExtensions =
 	VK_KHR_SWAPCHAIN_EXTENSION_NAME
 };
 
-#ifdef NDEBUG
+// #ifdef NDEBUG
 const bool enableValidationLayers = false;
-#else
-const bool enableValidationLayers = true;
-#endif
+// #else
+// const bool enableValidationLayers = true;
+// #endif
+
+void die(char *s) {
+	printf("%s", s);
+	perror(0);
+	exit(1);
+}
 
 VkResult CreateDebugReportCallbackEXT(VkInstance instance, const VkDebugReportCallbackCreateInfoEXT *pCreateInfo, const VkAllocationCallbacks *pAllocator, VkDebugReportCallbackEXT *pCallback)
 {
@@ -250,14 +262,27 @@ private:
 	VkDeviceMemory depthImageMemory;
 	VkImageView depthImageView;
 
+	static void error_callback(int error, const char* description)
+	{
+		fprintf(stderr, "Error: %s\n", description);
+	}
+
 	void initWindow()
 	{
+    glfwSetErrorCallback(error_callback);
 		glfwInit();
 
-		glfwWindowHint(GLFW_CONNECTED, GLFW_NO_API);
+		// glfwWindowHint(GLFW_CONNECTED, GLFW_NO_API);
+		glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
 		glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
 
 		window = glfwCreateWindow(WIDTH, HEIGHT, "Vulkan", nullptr, nullptr);
+
+		if (!window)
+		{
+			glfwTerminate();
+			die("Unable to create GLFW window.\n");
+		}
 
 		glfwSetWindowUserPointer(window, this);
 		glfwSetWindowSizeCallback(window, HelloTriangleApplication::onWindowResized);
@@ -1241,7 +1266,7 @@ private:
 		std::vector<tinyobj::material_t> materials;
 		std::string err;
 
-		if (!tinyobj::LoadObj(&attrib, &shapes, &materials, &err, MODEL_PATH.c_str()))
+		if (!tinyobj::LoadObj(&attrib, &shapes, &materials, &err, &err, MODEL_PATH.c_str()))
 		{
 			throw std::runtime_error(err);
 		}
@@ -1261,6 +1286,7 @@ private:
 					attrib.vertices[3 * index.vertex_index + 2]
 				};
 
+				if (attrib.normals.size() / 3 > 0)
 				vertex.normal =
 				{
 					attrib.normals[3 * index.normal_index + 0],
@@ -1268,6 +1294,7 @@ private:
 					attrib.normals[3 * index.normal_index + 2]
 				};
 
+				if (attrib.texcoords.size() / 2 > 0)
 				vertex.texCoord = 
 				{
 					attrib.texcoords[2 * index.texcoord_index + 0],
@@ -1762,6 +1789,7 @@ private:
 
 		for (const char* layerName : validationLayers)
 		{
+			cout << layerName << endl;
 			bool layerFound = false;
 
 			for (const auto& layerProperties : availableLayers)
@@ -2131,7 +2159,7 @@ int main()
 	catch (const std::runtime_error &e)
 	{
 		std::cerr << e.what() << std::endl;
-		system("pause");
+		// system("pause");
 		return EXIT_FAILURE;
 	}
 
